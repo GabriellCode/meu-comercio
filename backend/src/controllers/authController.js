@@ -2,7 +2,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import dbController from '../dbController.js';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'meucomercio-dev-secret';
+const JWT_SECRET = process.env.JWT_SECRET?.trim();
 const JWT_EXPIRES_IN = '7d';
 
 function handleError(res, error, status = 500) {

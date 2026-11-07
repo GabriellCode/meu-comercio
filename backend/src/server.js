@@ -12,9 +12,11 @@ import { authMiddleware } from './middleware/authMiddleware.js';
 
 const PORT = process.env.PORT || 3000;
 
-if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
-  console.error('JWT_SECRET é obrigatório em produção');
-  process.exit(1);
+const jwtSecret = process.env.JWT_SECRET?.trim();
+const isProduction = process.env.NODE_ENV === 'production';
+
+if (!jwtSecret || (isProduction && jwtSecret === 'change-me')) {
+  throw new Error('JWT_SECRET must be configured; production cannot use the example placeholder');
 }
 
 const app = express();
