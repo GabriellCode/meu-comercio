@@ -141,4 +141,65 @@ describe('API MeuComercio', () => {
     expect(response.body.sucesso).toBe(false);
     expect(response.body.erro).toMatch(/estoque insuficiente/i);
   });
+
+  it('rejeita venda com itens duplicados excedendo estoque', async () => {
+    const response = await request(app)
+      .post('/api/movimentacoes')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        tipo: 'VENDA',
+        dataHora: new Date().toISOString(),
+        itens: [
+          { produtoId, quantidade: 8, precoUnitario: 8 },
+          { produtoId, quantidade: 8, precoUnitario: 8 },
+        ],
+      });
+
+    expect(response.status).toBe(400);
+    expect(response.body.sucesso).toBe(false);
+    expect(response.body.erro).toMatch(/estoque insuficiente/i);
+  });
+
+  it('registra ajuste de estoque e retorna resumo do dashboard', async () => {
+    const ajusteResponse = await request(app)
+      .post('/api/movimentacoes')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        tipo: 'AJUSTE',
+        dataHora: new Date().toISOString(),
+        itens: [{ produtoId, quantidade: 3, precoUnitario: 5 }],
+      });
+
+    expect(ajusteResponse.status).toBe(201);
+
+    const resumoResponse = await request(app)
+      .get('/api/relatorios/resumo')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(resumoResponse.status).toBe(200);
+    expect(resumoResponse.body.sucesso).toBe(true);
+    expect(resumoResponse.body.dados.totalProdutos).toBe(1);
+    expect(resumoResponse.body.dados.vendasHoje.quantidade).toBe(1);
+    expect(resumoResponse.body.dados.produtosEstoqueBaixo.length).toBe(1);
+  });
+
+  it('atualiza e exclui produto autenticado e exige token nas rotas protegidas', async () => {
+    const unauth = await request(app).get('/api/produtos');
+    expect(unauth.status).toBe(401);
+
+    const updateRes = await request(app)
+      .put(`/api/produtos/${produtoId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ nome: 'Produto Atualizado', precoVenda: 10 });
+
+    expect(updateRes.status).toBe(200);
+    expect(updateRes.body.dados.nome).toBe('Produto Atualizado');
+
+    const deleteRes = await request(app)
+      .delete(`/api/produtos/${produtoId}`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(deleteRes.status).toBe(200);
+    expect(deleteRes.body.sucesso).toBe(true);
+  });
 });

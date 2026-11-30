@@ -27,3 +27,8 @@ backend/data/database.json
 *.njsproj
 *.sln
 *.sw?
+
+# Auto GitHub Sites safety rules
+.env.*
+.no-github
+node_modules/

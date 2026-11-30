@@ -4,6 +4,7 @@ import { login } from '../services/api.js'
 function LoginPage({ onLoginSuccess }) {
   const [email, setEmail] = useState('admin@meucomercio.local');
   const [senha, setSenha] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
 
@@ -27,8 +28,14 @@ function LoginPage({ onLoginSuccess }) {
   return (
     <div className="login-page">
       <div className="login-card">
-        <h1>MeuComercio</h1>
-        <p>Entre para gerenciar estoque e vendas.</p>
+        <div className="login-brand">
+          <div className="login-logo" aria-hidden="true">🛒</div>
+          <div>
+            <h1>Meu Comércio</h1>
+            <p className="login-subtitle">Controle simples de estoque e vendas</p>
+          </div>
+        </div>
+
         <form className="user-form" onSubmit={handleSubmit}>
           <label>
             Email
@@ -36,23 +43,37 @@ function LoginPage({ onLoginSuccess }) {
               type="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
+              placeholder="seuemail@exemplo.com"
               required
               autoComplete="username"
             />
           </label>
           <label>
             Senha
-            <input
-              type="password"
-              value={senha}
-              onChange={(event) => setSenha(event.target.value)}
-              required
-              autoComplete="current-password"
-            />
+            <div className="password-wrapper">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                value={senha}
+                onChange={(event) => setSenha(event.target.value)}
+                placeholder="Digite sua senha"
+                required
+                autoComplete="current-password"
+              />
+              <button
+                type="button"
+                className="password-toggle"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+              >
+                {showPassword ? 'Ocultar' : 'Mostrar'}
+              </button>
+            </div>
           </label>
-          {error && <p className="error-message">{error}</p>}
+
+          {error && <p className="error-message" role="alert">{error}</p>}
+
           <button type="submit" className="primary-button" disabled={submitting}>
-            {submitting ? 'Entrando...' : 'Entrar'}
+            {submitting ? 'Entrando...' : 'Entrar no sistema'}
           </button>
         </form>
       </div>

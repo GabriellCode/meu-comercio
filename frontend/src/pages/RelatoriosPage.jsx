@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import Card from '../components/Card'
 import PagePane from './PagePane'
-import { getMovimentacoes, getRelatorioResumo } from '../services/api.js'
+import { getMovimentacoes, getProdutos, getRelatorioResumo } from '../services/api.js'
 
 function formatCurrency(value) {
-  return Number(value).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  return Number(value || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
 
 function calcularTotalMovimentacao(movimentacao) {
@@ -14,35 +14,51 @@ function calcularTotalMovimentacao(movimentacao) {
   );
 }
 
-function RelatoriosPage() {
+function RelatoriosPage({ isActive = true }) {
   const [resumo, setResumo] = useState(null);
   const [movimentacoes, setMovimentacoes] = useState([]);
+  const [produtos, setProdutos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [filtroTipo, setFiltroTipo] = useState('TODOS');
   const [filtroPeriodo, setFiltroPeriodo] = useState('MES');
 
   useEffect(() => {
-    async function loadData() {
-      setLoading(true);
-      setError(null);
+    if (!isActive) return;
 
-      try {
-        const [resumoResponse, movimentacoesResponse] = await Promise.all([
-          getRelatorioResumo(),
-          getMovimentacoes(),
-        ]);
-        setResumo(resumoResponse.dados);
-        setMovimentacoes(movimentacoesResponse.dados || []);
-      } catch (err) {
-        setError(err.message);
-      } finally {
-        setLoading(false);
-      }
+    let cancelled = false;
+    Promise.all([getRelatorioResumo(), getMovimentacoes(), getProdutos()])
+      .then(([resumoResponse, movimentacoesResponse, produtosResponse]) => {
+        if (!cancelled) {
+          setResumo(resumoResponse.dados);
+          setMovimentacoes(movimentacoesResponse.dados || []);
+          setProdutos(produtosResponse.dados || []);
+          setError(null);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(err.message);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isActive]);
+
+  const produtosPorId = useMemo(() => {
+    const mapa = new Map();
+    for (const produto of produtos) {
+      mapa.set(produto.id, produto);
     }
-
-    loadData();
-  }, []);
+    return mapa;
+  }, [produtos]);
 
   const movimentacoesFiltradas = useMemo(() => {
     const hoje = new Date();
@@ -50,6 +66,7 @@ function RelatoriosPage() {
     return [...movimentacoes]
       .filter((mov) => {
         if (filtroTipo !== 'TODOS' && mov.tipo !== filtroTipo) return false;
+        if (filtroPeriodo === 'TUDO') return true;
 
         const dataMov = new Date(mov.dataHora);
         if (filtroPeriodo === 'HOJE') {
@@ -73,70 +90,112 @@ function RelatoriosPage() {
     [movimentacoesFiltradas],
   );
 
+  function describeItens(itens) {
+    return itens
+      .map((item) => {
+        const prod = produtosPorId.get(item.produtoId);
+        return `${item.quantidade}× ${prod ? prod.nome : 'Produto removido'} (${formatCurrency(item.precoUnitario)})`;
+      })
+      .join(', ');
+  }
+
   return (
     <PagePane>
       {loading && <p className="status-message">Carregando relatórios...</p>}
-      {error && <p className="error-message">Erro: {error}</p>}
+      {error && <p className="error-message" role="alert">Erro: {error}</p>}
 
       {!loading && !error && resumo && (
         <>
-          <Card
-            title="Relatório mensal"
-            subtitle={formatCurrency(resumo.vendasMes.total)}
-            description={`${resumo.vendasMes.quantidade} venda(s) no mês atual`}
-            imageLabel="RM"
-          />
-          <Card
-            title="Relatório estoque"
-            subtitle={`${resumo.produtosEstoqueBaixo.length} item(ns) crítico(s)`}
-            description={
-              resumo.produtosEstoqueBaixo.length > 0
-                ? 'Produtos com estoque baixo'
-                : 'Nenhum produto crítico no momento'
-            }
-            imageLabel="RE"
-          />
+          <div className="dashboard-grid">
+            <Card
+              title="Vendas no mês"
+              subtitle={formatCurrency(resumo.vendasMes.total)}
+              description={`${resumo.vendasMes.quantidade} venda(s) no mês atual`}
+              imageLabel="MÊS"
+              imageTone="success"
+            />
+            <Card
+              title="Situação do estoque"
+              subtitle={`${resumo.produtosEstoqueBaixo.length} item(ns) baixo(s)`}
+              description={
+                resumo.produtosEstoqueBaixo.length > 0
+                  ? `Abaixo de ${resumo.estoqueBaixoLimite} unidades`
+                  : 'Nenhum produto crítico no momento'
+              }
+              imageLabel="📦"
+              imageTone={resumo.produtosEstoqueBaixo.length > 0 ? 'warning' : 'success'}
+            />
+          </div>
 
           {resumo.produtosEstoqueBaixo.length > 0 && (
             <>
-              <h2 className="section-title">Itens críticos</h2>
-              {resumo.produtosEstoqueBaixo.map((produto) => (
-                <Card
-                  key={produto.id}
-                  title={produto.nome}
-                  subtitle={`${produto.quantidadeAtual} unid.`}
-                  description={`Limite: ${resumo.estoqueBaixoLimite} unidades`}
-                  imageLabel="!"
-                />
-              ))}
+              <h2 className="section-title">Itens com estoque baixo</h2>
+              <div className="cards-stack">
+                {resumo.produtosEstoqueBaixo.map((produto) => (
+                  <Card
+                    key={produto.id}
+                    title={produto.nome}
+                    value={produto.quantidadeAtual === 0 ? 'Sem estoque' : `${produto.quantidadeAtual} unid.`}
+                    valueTone={produto.quantidadeAtual === 0 ? 'danger' : 'warning'}
+                    description={`Mínimo recomendado: ${resumo.estoqueBaixoLimite} unidades`}
+                    imageLabel="!"
+                    imageTone={produto.quantidadeAtual === 0 ? 'danger' : 'warning'}
+                  />
+                ))}
+              </div>
             </>
           )}
 
-          <h2 className="section-title">Histórico</h2>
-          <div className="filter-row">
-            <label>
-              Tipo
-              <select value={filtroTipo} onChange={(event) => setFiltroTipo(event.target.value)}>
-                <option value="TODOS">Todos</option>
-                <option value="VENDA">Venda</option>
-                <option value="ENTRADA">Entrada</option>
-                <option value="AJUSTE">Ajuste</option>
-              </select>
-            </label>
-            <label>
-              Período
-              <select value={filtroPeriodo} onChange={(event) => setFiltroPeriodo(event.target.value)}>
-                <option value="HOJE">Hoje</option>
-                <option value="MES">Mês atual</option>
-              </select>
-            </label>
+          <h2 className="section-title">Histórico de movimentações</h2>
+
+          <div className="report-filters">
+            <div>
+              <p className="filter-label">Tipo</p>
+              <div className="filter-pills" role="group" aria-label="Filtrar por tipo">
+                {[
+                  { id: 'TODOS', label: 'Todos' },
+                  { id: 'VENDA', label: 'Vendas' },
+                  { id: 'ENTRADA', label: 'Entradas' },
+                  { id: 'AJUSTE', label: 'Ajustes' },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={`pill-button ${filtroTipo === opt.id ? 'active' : ''}`}
+                    onClick={() => setFiltroTipo(opt.id)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <p className="filter-label">Período</p>
+              <div className="filter-pills" role="group" aria-label="Filtrar por período">
+                {[
+                  { id: 'HOJE', label: 'Hoje' },
+                  { id: 'MES', label: 'Mês atual' },
+                  { id: 'TUDO', label: 'Todo período' },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={`pill-button ${filtroPeriodo === opt.id ? 'active' : ''}`}
+                    onClick={() => setFiltroPeriodo(opt.id)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
           <Card
-            title="Total filtrado"
+            title="Total no filtro selecionado"
             subtitle={formatCurrency(totalFiltrado)}
-            description={`${movimentacoesFiltradas.length} movimentação(ões)`}
-            imageLabel="T"
+            description={`${movimentacoesFiltradas.length} movimentação(ões) encontrada(s)`}
+            imageLabel="∑"
           />
 
           {movimentacoesFiltradas.length === 0 ? (
@@ -149,8 +208,9 @@ function RelatoriosPage() {
                     <span className={`history-badge ${mov.tipo.toLowerCase()}`}>{mov.tipo}</span>
                     <strong>{formatCurrency(calcularTotalMovimentacao(mov))}</strong>
                   </div>
+                  <p className="history-items-text">{describeItens(mov.itens)}</p>
                   <p className="card-text">
-                    {new Date(mov.dataHora).toLocaleString('pt-BR')} · {mov.itens.length} item(ns)
+                    {new Date(mov.dataHora).toLocaleString('pt-BR')}
                   </p>
                 </div>
               ))}

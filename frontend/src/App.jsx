@@ -1,16 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import './styles/App.css'
 import SideMenu from './components/SideMenu'
 import DashboardPage from './pages/DashboardPage'
 import EstoquePage from './pages/EstoquePage'
-import CaixaPage, { clearStoredCarrinho } from './pages/CaixaPage'
+import CaixaPage from './pages/CaixaPage'
 import RelatoriosPage from './pages/RelatoriosPage'
 import LoginPage from './pages/LoginPage'
 import { validateSession } from './services/api.js'
+import { clearStoredCarrinho } from './utils/cartStorage.js'
 
 function App() {
   const [activePage, setActivePage] = useState('dashboard');
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [estoqueAction, setEstoqueAction] = useState(null);
+  const [cartCount, setCartCount] = useState(0);
   const [usuario, setUsuario] = useState(() => {
     const stored = localStorage.getItem('authUser');
     return stored ? JSON.parse(stored) : null;
@@ -18,19 +21,19 @@ function App() {
   const [authChecking, setAuthChecking] = useState(() => Boolean(localStorage.getItem('authToken')));
 
   useEffect(() => {
-    function handleLogout() {
+    function handleAuthLogout() {
       clearStoredCarrinho();
+      setCartCount(0);
       setUsuario(null);
     }
 
-    window.addEventListener('auth:logout', handleLogout);
-    return () => window.removeEventListener('auth:logout', handleLogout);
+    window.addEventListener('auth:logout', handleAuthLogout);
+    return () => window.removeEventListener('auth:logout', handleAuthLogout);
   }, []);
 
   useEffect(() => {
     const token = localStorage.getItem('authToken');
     if (!token) {
-      setAuthChecking(false);
       return;
     }
 
@@ -50,16 +53,29 @@ function App() {
   }, []);
 
   const pages = [
-    { id: 'dashboard', label: 'Dashboard', icon: '📑', component: DashboardPage },
-    { id: 'estoque', label: 'Estoque', icon: '📦', component: EstoquePage },
-    { id: 'caixa', label: 'Caixa', icon: '🛒', component: CaixaPage },
-    { id: 'relatorios', label: 'Relatórios', icon: '📊', component: RelatoriosPage },
+    { id: 'dashboard', label: 'Início', title: 'Painel inicial', icon: '🏠' },
+    { id: 'estoque', label: 'Estoque', title: 'Estoque', icon: '📦' },
+    { id: 'caixa', label: 'Caixa', title: 'Caixa / Vendas', icon: '🛒' },
+    { id: 'relatorios', label: 'Relatórios', title: 'Relatórios', icon: '📊' },
   ];
+
+  const handleNavigate = useCallback((pageId, action = null) => {
+    setActivePage(pageId);
+    if (pageId === 'estoque' && action) {
+      setEstoqueAction({ ...action, ts: Date.now() });
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const clearEstoqueAction = useCallback(() => {
+    setEstoqueAction(null);
+  }, []);
 
   function handleLogout() {
     localStorage.removeItem('authToken');
     localStorage.removeItem('authUser');
     clearStoredCarrinho();
+    setCartCount(0);
     setUsuario(null);
     setSettingsOpen(false);
   }
@@ -83,37 +99,63 @@ function App() {
       <main className="page-content">
         <header className="page-header">
           <div>
-            <p className="page-badge">{currentPage.label}</p>
-            <h1>MeuComercio</h1>
+            <p className="page-badge">{currentPage.title}</p>
+            <h1>Meu Comércio</h1>
           </div>
           <button
             type="button"
             className="menu-button"
             onClick={() => setSettingsOpen(true)}
-            aria-label="Abrir configurações"
+            aria-label="Abrir menu e ajuda"
           >
-            ☰
+            <span aria-hidden="true">☰</span>
+            <span className="menu-button-label">Menu</span>
           </button>
         </header>
-        {pages.map((page) => {
-          const Page = page.component;
-          const isActive = page.id === activePage;
-          return (
-            <div key={page.id} hidden={!isActive}>
-              <Page isActive={isActive} />
-            </div>
-          );
-        })}
+
+        <div hidden={activePage !== 'dashboard'}>
+          <DashboardPage
+            isActive={activePage === 'dashboard'}
+            onNavigate={handleNavigate}
+          />
+        </div>
+
+        <div hidden={activePage !== 'estoque'}>
+          <EstoquePage
+            isActive={activePage === 'estoque'}
+            pendingAction={estoqueAction}
+            onConsumeAction={clearEstoqueAction}
+          />
+        </div>
+
+        <div hidden={activePage !== 'caixa'}>
+          <CaixaPage
+            isActive={activePage === 'caixa'}
+            onCartCountChange={setCartCount}
+          />
+        </div>
+
+        <div hidden={activePage !== 'relatorios'}>
+          <RelatoriosPage isActive={activePage === 'relatorios'} />
+        </div>
       </main>
 
       <nav className="bottom-nav" aria-label="Navegação principal">
         {pages.map((page) => (
           <button
             key={page.id}
+            type="button"
             className={`nav-button ${activePage === page.id ? 'active' : ''}`}
-            onClick={() => setActivePage(page.id)}
+            onClick={() => handleNavigate(page.id)}
+            aria-current={activePage === page.id ? 'page' : undefined}
           >
-            <span className="nav-icon">{page.icon}</span>
+            <span className="nav-icon-wrap" aria-hidden="true">
+              <span className="nav-icon">{page.icon}</span>
+              {page.id === 'caixa' && cartCount > 0 && (
+                <span className="nav-badge">{cartCount}</span>
+              )}
+            </span>
+            <span className="nav-label">{page.label}</span>
           </button>
         ))}
       </nav>

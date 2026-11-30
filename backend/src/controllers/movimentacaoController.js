@@ -21,18 +21,6 @@ function calcularNovaQuantidade(tipo, quantidadeAtual, quantidadeItem) {
   throw new Error(`Tipo de movimentação inválido: ${tipo}`);
 }
 
-function validarEstoque(tipo, quantidadeAtual, quantidadeItem, produtoNome) {
-  if (tipo === MovimentoTipos.VENDA && quantidadeAtual < quantidadeItem) {
-    throw new Error(
-      `Estoque insuficiente para "${produtoNome}". Disponível: ${quantidadeAtual}, solicitado: ${quantidadeItem}`,
-    );
-  }
-
-  if (tipo === MovimentoTipos.AJUSTE && quantidadeItem < 0) {
-    throw new Error(`Ajuste inválido para "${produtoNome}". Quantidade não pode ser negativa.`);
-  }
-}
-
 export function getAllMovimentacoes(req, res) {
   try {
     const movimentacoes = dbController.getAll('movimentacoes');
@@ -62,10 +50,15 @@ export function createMovimentacao(req, res) {
     const validationErrors = validateMovimentacao(movimentacaoData);
 
     if (validationErrors.length > 0) {
-      return res.status(400).json({ sucesso: false, erros: validationErrors });
+      return res.status(400).json({
+        sucesso: false,
+        erro: validationErrors[0],
+        erros: validationErrors,
+      });
     }
 
     const estoqueAnterior = new Map();
+    const estoqueSimulado = new Map();
 
     for (const item of movimentacaoData.itens) {
       const produto = dbController.getById('produtos', item.produtoId);
@@ -77,25 +70,34 @@ export function createMovimentacao(req, res) {
         });
       }
 
-      try {
-        validarEstoque(movimentacaoData.tipo, produto.quantidadeAtual, item.quantidade, produto.nome);
-      } catch (error) {
-        return res.status(400).json({ sucesso: false, erro: error.message });
+      if (!estoqueAnterior.has(produto.id)) {
+        estoqueAnterior.set(produto.id, produto.quantidadeAtual);
+        estoqueSimulado.set(produto.id, produto.quantidadeAtual);
       }
 
-      estoqueAnterior.set(produto.id, produto.quantidadeAtual);
+      const saldoAtual = estoqueSimulado.get(produto.id);
+
+      if (movimentacaoData.tipo === MovimentoTipos.VENDA && saldoAtual < item.quantidade) {
+        return res.status(400).json({
+          sucesso: false,
+          erro: `Estoque insuficiente para "${produto.nome}". Disponível: ${saldoAtual}, solicitado: ${item.quantidade}`,
+        });
+      }
+
+      if (movimentacaoData.tipo === MovimentoTipos.AJUSTE && item.quantidade < 0) {
+        return res.status(400).json({
+          sucesso: false,
+          erro: `Ajuste inválido para "${produto.nome}". Quantidade não pode ser negativa.`,
+        });
+      }
+
+      const novoSaldo = calcularNovaQuantidade(movimentacaoData.tipo, saldoAtual, item.quantidade);
+      estoqueSimulado.set(produto.id, novoSaldo);
     }
 
     try {
-      for (const item of movimentacaoData.itens) {
-        const produto = dbController.getById('produtos', item.produtoId);
-        const novaQuantidade = calcularNovaQuantidade(
-          movimentacaoData.tipo,
-          produto.quantidadeAtual,
-          item.quantidade,
-        );
-
-        dbController.update('produtos', produto.id, { quantidadeAtual: novaQuantidade });
+      for (const [produtoId, novaQuantidade] of estoqueSimulado.entries()) {
+        dbController.update('produtos', produtoId, { quantidadeAtual: novaQuantidade });
       }
     } catch (error) {
       for (const [produtoId, quantidade] of estoqueAnterior.entries()) {

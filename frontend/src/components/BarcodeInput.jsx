@@ -5,6 +5,7 @@ function BarcodeInput({
   value,
   onChange,
   label = 'Código de barras',
+  placeholder = 'Digite ou leia o código...',
   required = true,
   disabled = false,
   suggestions = [],
@@ -14,6 +15,7 @@ function BarcodeInput({
   const [isScanning, setIsScanning] = useState(false);
   const [scanMessage, setScanMessage] = useState('');
   const inputId = useId();
+  const isLookupMode = typeof onSelectSuggestion === 'function';
 
   function handleManualChange(event) {
     onChange(event.target.value);
@@ -32,7 +34,11 @@ function BarcodeInput({
     const scannedValue = typeof result === 'string' ? result : result?.text || '';
     if (scannedValue) {
       onChange(scannedValue);
-      setScanMessage('Leitura concluída. Consulte as opções compatíveis abaixo.');
+      setScanMessage(
+        isLookupMode
+          ? 'Leitura concluída. Toque no produto abaixo para selecionar.'
+          : 'Código lido com sucesso.',
+      );
     } else {
       setScanMessage('Nenhum código foi identificado. Tente novamente.');
     }
@@ -40,14 +46,14 @@ function BarcodeInput({
   }
 
   function handleSuggestionClick(suggestion) {
-    if (typeof onSelectSuggestion === 'function') {
+    if (isLookupMode) {
       onSelectSuggestion(suggestion);
     }
   }
 
   const resolvedSuggestions = useMemo(() => {
     if (!Array.isArray(suggestions)) return [];
-    return suggestions.slice(0, 5);
+    return suggestions.slice(0, 6);
   }, [suggestions]);
 
   return (
@@ -59,8 +65,9 @@ function BarcodeInput({
           name="codigoBarras"
           value={value}
           onChange={handleManualChange}
+          placeholder={placeholder}
           required={required}
-          inputMode="numeric"
+          inputMode={isLookupMode ? 'search' : 'numeric'}
           disabled={disabled}
           autoComplete="off"
         />
@@ -69,21 +76,22 @@ function BarcodeInput({
           className="barcode-scan-button"
           onClick={handleScanClick}
           aria-label="Ativar leitura de código de barras"
+          title="Ler código de barras com a câmera"
           disabled={disabled}
         >
           📷
         </button>
       </div>
 
-      {resolvedSuggestions.length > 0 && (
+      {isLookupMode && resolvedSuggestions.length > 0 && (
         <ul className="barcode-suggestions">
           {resolvedSuggestions.map((suggestion) => {
-            const label = typeof suggestion === 'string' ? suggestion : suggestion.label;
+            const itemLabel = typeof suggestion === 'string' ? suggestion : suggestion.label;
             const id = typeof suggestion === 'string' ? suggestion : suggestion.id;
             return (
               <li key={id}>
                 <button type="button" onClick={() => handleSuggestionClick(suggestion)}>
-                  {label}
+                  {itemLabel}
                 </button>
               </li>
             );
@@ -91,14 +99,16 @@ function BarcodeInput({
         </ul>
       )}
 
-      {value && resolvedSuggestions.length === 0 && <p className="barcode-scan-message">{emptyMessage}</p>}
+      {isLookupMode && value && resolvedSuggestions.length === 0 && (
+        <p className="barcode-scan-message">{emptyMessage}</p>
+      )}
 
       {isScanning && (
         <div className="barcode-scan-panel">
           <p className="barcode-scan-help">Aponte a câmera para o código e aguarde a leitura.</p>
           <ScanCode onCodeDetected={handleScanResult} />
           <button type="button" className="secondary-button" onClick={() => setIsScanning(false)}>
-            Fechar leitura
+            Fechar câmera
           </button>
         </div>
       )}

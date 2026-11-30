@@ -33,11 +33,22 @@ export function validateMovimentacao(data) {
       if (!item.produtoId) {
         errors.push(`itens[${index}].produtoId é obrigatório`);
       }
-      if (item.quantidade === undefined || Number.isNaN(Number(item.quantidade))) {
+
+      const quantidade = Number(item.quantidade);
+      if (item.quantidade === undefined || !Number.isFinite(quantidade)) {
         errors.push(`itens[${index}].quantidade é obrigatório e deve ser número`);
+      } else if (data.tipo === MovimentoTipos.AJUSTE && quantidade < 0) {
+        errors.push(`itens[${index}].quantidade não pode ser negativa`);
+      } else if (
+        (data.tipo === MovimentoTipos.ENTRADA || data.tipo === MovimentoTipos.VENDA) &&
+        quantidade <= 0
+      ) {
+        errors.push(`itens[${index}].quantidade deve ser maior que zero`);
       }
-      if (item.precoUnitario === undefined || Number.isNaN(Number(item.precoUnitario))) {
-        errors.push(`itens[${index}].precoUnitario é obrigatório e deve ser número`);
+
+      const precoUnitario = Number(item.precoUnitario);
+      if (item.precoUnitario === undefined || !Number.isFinite(precoUnitario) || precoUnitario < 0) {
+        errors.push(`itens[${index}].precoUnitario é obrigatório e deve ser número maior ou igual a 0`);
       }
     });
   }
@@ -46,17 +57,26 @@ export function validateMovimentacao(data) {
 }
 
 export function buildMovimentacao(data) {
+  const rawDate = data?.dataHora ? new Date(data.dataHora) : new Date();
+  const dataHora = Number.isNaN(rawDate.getTime()) ? '' : rawDate.toISOString();
+
   const movimentacao = {
-    tipo: data.tipo,
-    dataHora: new Date(data.dataHora).toISOString(),
-    itens: data.itens.map((item) => ({
-      produtoId: String(item.produtoId),
-      quantidade: Number(item.quantidade),
-      precoUnitario: Number(item.precoUnitario),
-    })),
+    tipo: data?.tipo,
+    dataHora,
+    itens: Array.isArray(data?.itens)
+      ? data.itens.map((item) => ({
+          produtoId: item?.produtoId !== undefined && item?.produtoId !== null ? String(item.produtoId) : '',
+          quantidade: Number(item?.quantidade),
+          precoUnitario: Number(item?.precoUnitario),
+        }))
+      : [],
   };
 
-  if (data.id) {
+  if (data?.observacao && String(data.observacao).trim()) {
+    movimentacao.observacao = String(data.observacao).trim();
+  }
+
+  if (data?.id) {
     movimentacao.id = String(data.id);
   }
 

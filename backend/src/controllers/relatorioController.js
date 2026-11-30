@@ -51,10 +51,21 @@ export function getResumo(req, res) {
         quantidadeAtual: produto.quantidadeAtual,
       }));
 
+    const totalUnidadesEstoque = produtos.reduce(
+      (total, produto) => total + Number(produto.quantidadeAtual || 0),
+      0,
+    );
+    const valorTotalEstoque = produtos.reduce(
+      (total, produto) => total + Number(produto.quantidadeAtual || 0) * Number(produto.precoVenda || 0),
+      0,
+    );
+
     res.json({
       sucesso: true,
       dados: {
         totalProdutos: produtos.length,
+        totalUnidadesEstoque,
+        valorTotalEstoque,
         vendasHoje: {
           quantidade: vendasHoje.length,
           total: totalVendasHoje,

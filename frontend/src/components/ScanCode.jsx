@@ -41,7 +41,7 @@ function ScanCode({ onCodeDetected = () => {}, onError = () => {} }) {
         if (emptySinceRef.current == null) {
           emptySinceRef.current = now;
         }
-        setData((current) =>
+        setData(
           lastEmittedRef.current ? 'Afaste o código e aproxime de novo para repetir' : 'Aguardando leitura...',
         );
         return;

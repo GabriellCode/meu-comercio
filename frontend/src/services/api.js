@@ -23,7 +23,11 @@ async function request(path, options = {}) {
 
   if (!response.ok) {
     const errorBody = await response.json().catch(() => null);
-    const message = errorBody?.erro || errorBody?.message || response.statusText;
+    const message =
+      errorBody?.erro ||
+      (Array.isArray(errorBody?.erros) ? errorBody.erros[0] : null) ||
+      errorBody?.message ||
+      response.statusText;
     throw new Error(message || 'Erro ao se comunicar com a API');
   }
 

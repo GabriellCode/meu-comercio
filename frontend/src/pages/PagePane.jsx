@@ -1,5 +1,3 @@
-import React from 'react'
-
 function PagePane({ children }) {
   return (
     <div className="page-pane">

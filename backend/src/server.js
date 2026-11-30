@@ -9,15 +9,11 @@ import relatorioRoutes from './routes/relatorios.js';
 import authRoutes from './routes/auth.js';
 import dbController from './dbController.js';
 import { authMiddleware } from './middleware/authMiddleware.js';
+import { getJwtSecret } from './config/jwt.js';
 
 const PORT = process.env.PORT || 3000;
 
-const jwtSecret = process.env.JWT_SECRET?.trim();
-const isProduction = process.env.NODE_ENV === 'production';
-
-if (!jwtSecret || (isProduction && jwtSecret === 'change-me')) {
-  throw new Error('JWT_SECRET must be configured; production cannot use the example placeholder');
-}
+getJwtSecret();
 
 const app = express();
 

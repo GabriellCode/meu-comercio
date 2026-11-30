@@ -13,9 +13,9 @@ function SideMenu({ open, onClose, usuario, onLogout }) {
 
   return (
     <>
-      <div className={`side-menu ${open ? 'open' : ''}`}>
+      <div className={`side-menu ${open ? 'open' : ''}`} aria-hidden={!open}>
         <div className="side-menu-header">
-          <strong>Configurações</strong>
+          <strong>Menu</strong>
           <button type="button" onClick={onClose} aria-label="Fechar menu">
             ×
           </button>
@@ -27,11 +27,11 @@ function SideMenu({ open, onClose, usuario, onLogout }) {
           </p>
         )}
         <nav className="side-menu-list">
-          <button type="button" onClick={onLogout}>
-            Sair da conta
-          </button>
           <button type="button" onClick={handleOpenHelp}>
-            Ajuda
+            ❓ Como usar o sistema
+          </button>
+          <button type="button" className="danger" onClick={onLogout}>
+            🚪 Sair da conta
           </button>
         </nav>
       </div>
@@ -41,27 +41,27 @@ function SideMenu({ open, onClose, usuario, onLogout }) {
           <div className="modal-backdrop" onClick={handleCloseHelp} />
           <div className="modal" role="dialog" aria-modal="true" aria-labelledby="help-title">
             <div className="modal-header">
-              <h2 id="help-title">Como usar</h2>
+              <h2 id="help-title">Como usar o Meu Comércio</h2>
               <button type="button" className="modal-close" onClick={handleCloseHelp} aria-label="Fechar">
                 ×
               </button>
             </div>
             <ul className="help-list">
               <li>
+                <strong>🏠 Início</strong>
+                <p>Veja as vendas de hoje, os alertas de estoque baixo e use os botões grandes de atalho.</p>
+              </li>
+              <li>
                 <strong>📦 Estoque</strong>
-                <p>Cadastre produtos, registre entradas de mercadoria ou ajuste a quantidade quando fizer inventário.</p>
+                <p>Cadastre produtos, registre entradas de mercadoria ou ajuste a quantidade após contar o estoque.</p>
               </li>
               <li>
                 <strong>🛒 Caixa</strong>
-                <p>Busque o produto, adicione ao carrinho e confirme a venda. O estoque é atualizado automaticamente.</p>
+                <p>Toque nos produtos (ou leia o código de barras) para montar o carrinho e clique em Confirmar venda.</p>
               </li>
               <li>
                 <strong>📊 Relatórios</strong>
-                <p>Veja vendas, entradas e histórico de movimentações por período.</p>
-              </li>
-              <li>
-                <strong>📑 Dashboard</strong>
-                <p>Acompanhe o resumo do dia: vendas, produtos cadastrados e alertas de estoque baixo.</p>
+                <p>Acompanhe vendas, entradas, ajustes e o histórico completo por período.</p>
               </li>
             </ul>
             <button type="button" className="primary-button" onClick={handleCloseHelp}>

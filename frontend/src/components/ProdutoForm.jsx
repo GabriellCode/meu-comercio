@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import BarcodeInput from './BarcodeInput';
 
 const EMPTY_FORM = {
@@ -10,11 +10,7 @@ const EMPTY_FORM = {
 };
 
 function ProdutoForm({ initialData, onSubmit, onCancel, submitting, submitLabel = 'Salvar' }) {
-  const [form, setForm] = useState(initialData || EMPTY_FORM);
-
-  useEffect(() => {
-    setForm(initialData || EMPTY_FORM);
-  }, [initialData]);
+  const [form, setForm] = useState(() => initialData || EMPTY_FORM);
 
   function handleChange(event) {
     const { name, value } = event.target;

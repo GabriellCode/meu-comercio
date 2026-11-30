@@ -1,8 +1,8 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import dbController from '../dbController.js';
+import { getJwtSecret } from '../config/jwt.js';
 
-const JWT_SECRET = process.env.JWT_SECRET?.trim();
 const JWT_EXPIRES_IN = '7d';
 
 function handleError(res, error, status = 500) {
@@ -45,7 +45,7 @@ export async function login(req, res) {
 
     const token = jwt.sign(
       { sub: usuario.id, nome: usuario.nome, email: usuario.email },
-      JWT_SECRET,
+      getJwtSecret(),
       { expiresIn: JWT_EXPIRES_IN },
     );
 
@@ -64,7 +64,7 @@ export async function login(req, res) {
 }
 
 export function verifyToken(token) {
-  return jwt.verify(token, JWT_SECRET);
+  return jwt.verify(token, getJwtSecret());
 }
 
 export function getMe(req, res) {
